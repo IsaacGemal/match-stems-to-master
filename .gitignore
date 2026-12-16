@@ -1,0 +1,24 @@
+# Local tools
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+.env
+.env.*
+# Audio, sessions and generated reports
+*.[wW][aA][vV]
+*.[fF][lL][aA][cC]
+*.[aA][iI][fF]*
+*.[mM][pP]3
+*.m4a
+*.ogg
+*.als
+*.asd
+*.logicx/
+*.rpp
+*.flp
+audio/
+reports/
+*.csv
+*.json
