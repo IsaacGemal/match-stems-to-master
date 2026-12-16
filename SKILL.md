@@ -19,7 +19,7 @@ Use the Python tools for measurements on exported audio. Use the session’s DAW
 
 ## 2. Measure before touching devices
 
-See [tool instructions and interpretation](references/tools.md) for installation, commands and outputs. Work on copies. The scripts read audio files without modifying them.
+Run all measurements with `uv run --locked` from the directory containing this file. Keep the full repository together, including `.python-version`, `pyproject.toml` and `uv.lock`. See [tool instructions and interpretation](references/tools.md) for installation, commands and outputs. Work on copies. The scripts read audio files without modifying them.
 
 1. Use [align.py](scripts/align.py) on the release and dry mix. Confirm a stable lag on both channels at early, middle and late transients. A positive reference lag means the release starts late. Correct one verified offset once, then recheck. Investigate changing delays, differences between frequency bands, or low-confidence peaks. Preserve musical timing. See [delay and filtering](references/model.md#delay-or-filtering).
 2. Use [measure.py](scripts/measure.py) for loudness, peaks, crest factor and stereo width. Measure the whole deliverable. Distinguish the musical body from different fades and trailing silence.

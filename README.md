@@ -1,49 +1,24 @@
 # Match stems to master
 
-Reconstruct a mastering chain from the original stems or stereo premaster and a released master of the **same mix**. This agent skill includes Python tools you can also run independently on stereo exports from any DAW.
+Give your agent the original stems or a stereo premaster and the released master of **the same mix**. It uses your DAW to build and test a mastering chain, then reports what changed and where the result still differs.
 
-The goal is to find a simple chain that gets closer to the release across the whole song. Several different chains can produce a similar result. The measurements alone cannot identify the original plugins or settings.
+## Give this to your agent
 
-## Start here
+> Use [match-stems-to-master](https://github.com/IsaacGemal/match-stems-to-master). Get the full repository and follow SKILL.md. My DAW is [name]. The session or stems are in [path] and the released master is [file]. Preserve my current mix. Compare the existing chain with a gain-only baseline, test your changes on sections you held back, and leave me a level-matched A/B. Tell me what improved and what you couldn't verify.
 
-- **With an agent** — point it to [SKILL.md](SKILL.md) and supply your DAW, the source files and the reference.
-- **By hand** — follow the [measurement guide](references/tools.md), including Windows instructions, or try the commands below.
-- **In Ableton Live** — see the [routing and device examples](references/ableton.md).
+The agent needs file access and [uv](https://docs.astral.sh/uv/). It uses the repository’s Python 3.12 environment and locked dependencies. FFmpeg with the ebur128 filter adds integrated loudness and true peak measurements. If the agent can't control your DAW, it can analyze stereo exports and propose settings, but it can't verify those settings until it has a render.
 
-Use original multitracks with their mix balances intact or an unmastered stereo bounce. Prefer a lossless reference. An MP3 can help, but codec artifacts limit how closely the waveforms can match. AI-separated stems and references from different songs are outside the scope of this workflow.
+## What makes a good reference?
 
-## Quick start
+Use the same performance, arrangement and mix. A lossless master is ideal. An MP3 can still guide the match, though codec artifacts limit waveform comparisons. AI-separated stems or another artist’s recording won’t support the same test.
 
-From the repository root on macOS or Linux, use Python 3.10 or later. Install FFmpeg separately for integrated loudness and true peak readings.
+Different chains can reproduce similar results. The goal is a simple chain that improves the match across the song. The measurements can't identify the original plugins or settings uniquely.
 
-```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install numpy soundfile
-python scripts/test_tools.py
-```
+## Inside the skill
 
-Export the release, untreated mix and processed candidate as stereo files at the same sample rate. Keep the reference out of the processing chain. Replace the example filenames with your own paths.
+- [Agent workflow](SKILL.md)
+- [Measurement tools and report interpretation](references/tools.md)
+- [Mathematical model](references/model.md)
+- [Ableton Live examples](references/ableton.md)
 
-```sh
-python scripts/align.py Release.wav Dry.wav
-python scripts/align.py Release.wav Candidate.wav
-```
-
-Verify the suggested offsets against transients. Correct timing in your DAW and export again if needed. The scripts leave the audio untouched.
-
-```sh
-python scripts/measure.py Release.wav Dry.wav Candidate.wav
-mkdir -p reports
-python scripts/compare.py Release.wav Dry.wav Candidate.wav --out reports/full
-```
-
-## Decide what to change
-
-Compare the processed render with a gain-only baseline. Look for consistent differences in the band report before reaching for EQ. If the tonal balance already matches but peaks still overshoot, investigate dynamics. Change one thing at a time and render again.
-
-Reserve whole sections before tuning. Check that improvements carry over to those sections and listen at matched loudness. For details on the error measures and their limits, see the [mathematical model](references/model.md) and [report guide](references/tools.md).
-
-## License
-
-[MIT](LICENSE)
+[MIT license](LICENSE)
