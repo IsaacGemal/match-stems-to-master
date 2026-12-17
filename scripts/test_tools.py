@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 from align import align
-from compare import compare, metrics, stats, bandpower, tonal
+from compare import compare, metrics, stats, bandpower, tonal, null_energy, null_report
 from measure import swaps, meter
 
 
@@ -21,6 +21,20 @@ class Tests(unittest.TestCase):
         p = self.root / (name + ".wav")
         sf.write(p, a, self.r, subtype="FLOAT")
         return p
+
+    def test_null(self):
+        y = self.y[:44231]
+        energy = np.sum(y ** 2)
+        for n in (512, 2048, 8192):
+            for scale, share in [(1, None), (-1, 1), (0.5, 0), (0, 0)]:
+                m = null_report([null_energy(y, scale * y, n)], energy)
+                self.assertAlmostEqual(m["phase_share"], share)
+                if scale == 1:
+                    self.assertIsNone(m["relative_db"])
+                else:
+                    self.assertAlmostEqual(m["relative_db"], 20 * np.log10(abs(1-scale)))
+            m = null_report([null_energy(y, np.roll(y, 1, axis=0), n)], energy)
+            self.assertGreater(m["phase_share"], 0.99)
 
     def test_delay(self):
         p = self.wav("mix", self.y)

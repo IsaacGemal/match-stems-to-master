@@ -48,6 +48,8 @@ These are optional jobs. Start each song from its own evidence. See [model and c
 
 For tone, inspect signed third-octave deviations first, including upper bands. Cross-check magnitude errors across several FFT lengths and passages. For dynamics, evaluate pooled and channel-specific envelopes, crest, transients and recovery. Check the side signal and mono compatibility separately. For waveform reconstruction, prioritize signed samples and test sensitivity to a single common latency offset.
 
+Use a [null test](references/tools.md#null-test-and-codec-control) to locate differences that are hard to hear in A/B playback. Align the two stereo prints, invert both channels of one print and sum them at unity gain. Listen to what remains, then revisit that passage in a level-matched A/B. Check timing and source renders before changing the chain. A loud residual alone can’t tell you what caused the difference or how audible it is in the mix. High-bitrate MP3 compression typically contributes little to the overall reconstruction error, but it can prevent perfect cancellation even when the recordings sound identical.
+
 Keep these objectives separate. No universal weights, score thresholds or percentage of perceived similarity follow from the math. If results conflict, report the tradeoff and compare matched renders by ear. Never mix in the release, inject a difference signal or automate moment-by-moment gain to force a match.
 
 ## 5. Validate and deliver

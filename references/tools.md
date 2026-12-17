@@ -58,3 +58,55 @@ raw_error_power is E(1). shape_error_power is E(g). Each domain gets its own mat
 - samples preserves phase and polarity. side uses L − R and detects changes hidden by equal width. Near-mono references make side ratios unstable.
 - fft_512, fft_2048 and fft_8192 use stereo Hann magnitudes, half-window hops and real-spectrum energy compensation. frame_shape_error_power fits a separate gain per stereo frame. Linear energy can underweight faint treble, so inspect the band report as well.
 - envelope pools both channels into one 100 ms RMS value, intentionally invariant to channel swaps. channel_envelope retains left and right RMS separately with one shared gain fit. Equal-level channels can still mask a swap. Check signed side and the swap test.
+
+## Null test and codec control
+
+A null test subtracts one recording from another. Identical samples cancel, leaving silence. What survives is the **residual**. Use it to find passages worth investigating.
+
+### Run the test in any DAW
+
+1. Put the release and reconstructed master on two stereo tracks at the same sample rate. Disable warping, normalization and clip fades. Align the same musical passage to the sample and check transients near the start, middle and end. Matching BPM alone does not guarantee alignment.
+2. Route both tracks at 0 dB with centered pans to a clean stereo bus. Bypass sends and other processing on the comparison path. Keep unrelated tracks silent. Turn down monitoring before summing because the difference can peak above either input.
+3. Invert the polarity of **both** left and right channels on the reconstructed master using a utility device or the DAW’s polarity switches. Play both tracks together. To check the routing, try two copies of the same file first. They should cancel completely.
+4. Measure the raw residual first. If it sounds like a quieter copy of the song, repeat with one constant gain adjustment to test for a level mismatch. Keep those results separate. Restore normal polarity and exclusive A/B routing before judging the mix.
+
+### Measure or export the residual
+
+With aligned stereo files at the same sample rate and origin, run the comparison from the skill folder. The optional FFmpeg command writes a stereo floating-point WAV for listening. It stops at the shorter file and preserves levels above full scale. Use a low monitor level.
+
+```sh
+uv run --locked scripts/align.py Release.wav Candidate.wav
+# Verify alignment and correct any confirmed offset before continuing.
+uv run --locked scripts/compare.py Release.wav Candidate.wav --out comparison
+ffmpeg -n -i Release.wav -i Candidate.wav -filter_complex "[1:a]volume=-1:precision=double[inv];[0:a][inv]amix=inputs=2:duration=shortest:normalize=0[out]" -map "[out]" -c:a pcm_f32le Residual.wav
+```
+
+### Interpret the result
+
+- **A recognizable instrument remains.** Compare the untreated stem sum with the producer’s unmastered mix if available. A separately rendered synth or modulated effect can sound similar yet cancel poorly. An instrumental plus vocal stems is only an approximation of the full premaster.
+- **Transients sound doubled or hollow.** Recheck latency and channel order. Test a one-sample shift in each direction on copies. Keep a correction only if it holds across multiple sections.
+- **The residual is loud but A/B sounds close.** Two equal-level sine waves 60° apart leave a difference as loud as either input. Listen for the suspected difference in the original A/B before adjusting any processor. A null measures waveform agreement and cannot establish perceptual equivalence.
+
+### Read the numbers
+
+The comparison JSON reports `null_test` at three window lengths. The raw residual is measured before fitting gain. Its level in dB is 10 log10 of summed residual energy divided by summed release energy. A zero residual means perfect cancellation (−∞ dB). JSON uses null for this and for a silent reference. Check residual_energy and the samples metric to distinguish them.
+
+For complex coefficients X and Y, the following identity separates magnitude mismatch from angular mismatch.
+
+    |Y − X|² = (|Y| − |X|)² + 2 |Y| |X| (1 − cos(phase Y − phase X))
+
+Padded sine windows at half overlap conserve energy. The second term summed over time, channels and frequencies divided by total residual energy gives `phase_share`. It is undefined for perfect cancellation. This split depends on window length. The phase term includes unrelated sound, modulation, timing and different source renders. A large share alone cannot identify the cause or predict a phase correction. Check a common delay across multiple sections, then test any proposed correction on reserved material. Compare the untreated sum to an official unmastered bounce when available.
+
+### Check a lossy reference
+
+Keep the DAW render lossless. To estimate codec effects, compare a known print with its own aligned MP3 round trip using comparable encoder settings.
+
+```sh
+ffmpeg -n -i Candidate.wav -c:a libmp3lame -b:a 320k Control.mp3
+ffmpeg -n -i Control.mp3 -c:a pcm_f32le Decoded.wav
+uv run --locked scripts/align.py Candidate.wav Decoded.wav
+# After confirming alignment
+uv run --locked scripts/compare.py Candidate.wav Decoded.wav --out codec-control
+```
+
+Encoder settings and transcode history can differ. Avoid treating the control as a universal floor or subtracting it from the measured error.

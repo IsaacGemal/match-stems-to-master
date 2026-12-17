@@ -153,6 +153,37 @@ def tonal(pairs, floor_db=-60):
     )
 
 
+def null_energy(y, x, n):
+    """Return stereo magnitude and total residual energy in sample units."""
+    hop = n // 2
+    # Squared overlapping sine windows sum to one, including the padded edges.
+    window = np.sin(np.pi * np.arange(n) / n)
+
+    def spectrum(a):
+        padded = np.pad(a, ((hop, n), (0, 0)))
+        frames = np.lib.stride_tricks.sliding_window_view(padded, n, axis=0)[::hop]
+        return np.fft.rfft(frames * window, axis=-1, norm="ortho")
+
+    def energy(a):
+        a[..., 1:-1] *= math.sqrt(2)
+        return float(np.sum(np.square(a)))
+
+    mag = energy(np.abs(spectrum(y)) - np.abs(spectrum(x)))
+    return mag, float(np.sum(np.square(y - x)))
+
+
+def null_report(pairs, reference_energy):
+    """Pool before dividing. Perfect cancellation has no phase share."""
+    mag, total = map(float, np.sum(pairs, axis=0))
+    return {
+        "relative_db": 10 * math.log10(total / reference_energy)
+        if total and reference_energy else None,
+        "residual_energy": total,
+        "magnitude_energy": mag,
+        "phase_share": max(0.0, 1 - mag / total) if total else None,
+    }
+
+
 def compare(reference, paths, start, end, block, out, spans=None, floor_db=-60):
     if not -160 <= floor_db <= 0:
         raise ValueError("Use --floor-db in [-160,0]")
@@ -172,12 +203,15 @@ def compare(reference, paths, start, end, block, out, spans=None, floor_db=-60):
     for p in paths:
         blocks = []
         pairs = []
+        nulls = {n: [] for n in (512, 2048, 8192)}
         for i, j in bounds:
             y, x = [
                 sf.read(f, start=i, stop=j, dtype="float64")[0] for f in (reference, p)
             ]
             b = stats(y, x, rate)
             blocks.append(b)
+            for n in nulls:
+                nulls[n].append(null_energy(y, x, n))
             pair = (j - i, bandpower(y, rate), bandpower(x, rate))
             pairs.append(pair)
             meta = dict(file=p.stem, start=i / rate, end=j / rate)
@@ -196,6 +230,10 @@ def compare(reference, paths, start, end, block, out, spans=None, floor_db=-60):
                 )
             bands.extend(dict(**meta, **r) for r in tonal([pair], floor_db)["bands"])
         result[p.stem] = metrics(blocks)
+        reference_energy = sum(b["samples"][0] for b in blocks)
+        result[p.stem]["null_test"] = {
+            str(n): null_report(values, reference_energy) for n, values in nulls.items()
+        }
         result[p.stem]["tonal"] = tonal(pairs, floor_db)
     for suffix, records, fields in [
         (
